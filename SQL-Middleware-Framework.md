@@ -18,6 +18,54 @@ with framework entry points:
 - `DecisionResult` — `ALLOW`, `DENY`, or `REWRITE` with reason code, optional rewritten SQL, params, fingerprint.
 - `SqlMiddlewareConfig.Builder` — composition point for default and custom middleware wiring.
 
+## Schema Source Options (Manual / JSON / DB)
+
+All middleware examples in this page use a `CatalogSchema schema` variable. You can provide it from multiple sources.
+
+### Option A: Manual in code (quick start)
+
+```java
+CatalogSchema schema = CatalogSchema.of(
+    CatalogTable.of("public", "users",
+        CatalogColumn.of("id", CatalogType.LONG),
+        CatalogColumn.of("name", CatalogType.STRING),
+        CatalogColumn.of("active", CatalogType.BOOLEAN)
+    )
+);
+```
+
+### Option B: JSON snapshot (recommended default for deterministic environments)
+
+```java
+// Requires sqm-catalog module
+CatalogSchema schema = JsonSchemaProvider.of(Path.of("schema.json")).load();
+```
+
+### Option C: Live DB introspection via JDBC (recommended for refresh workflows)
+
+```java
+// Requires sqm-catalog + JDBC DataSource
+DataSource ds = ...;
+CatalogSchema schema = JdbcSchemaProvider.of(
+    ds,
+    null,
+    "public",
+    List.of("TABLE", "VIEW"),
+    PostgresSqlTypeMapper.standard()
+).load();
+```
+
+Recommended workflow:
+
+1. Load from JDBC in controlled environment.
+2. Save as JSON snapshot.
+3. Use JSON snapshot in default app/runtime builds.
+
+See detailed provider docs:
+
+- [Schema Introspection](Schema-Introspection)
+- [SQL File Codegen Schema Validation](SQL-File-Codegen-Schema-Validation)
+
 ## 1) Default Usage: Validation-Only Flow
 
 Use this when you only want policy validation without SQL rewriting.

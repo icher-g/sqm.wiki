@@ -4,11 +4,44 @@ This page provides copy-paste starter templates for common middleware rollout pr
 
 All templates use `SqlMiddlewareConfig.builder(schema)` and differ only in strictness and rewrite behavior.
 
+`schema` can be created manually in code or loaded from JSON/JDBC.
+For alternatives, see:
+
+- [SQL Middleware Framework](SQL-Middleware-Framework) (Schema Source Options)
+- [Schema Introspection](Schema-Introspection)
+
+### Reusable Schema Loader Snippet
+
+Use this helper once and call it from any template below.
+
+```java
+static CatalogSchema loadSchema(String mode, DataSource ds, Path snapshotPath) {
+    return switch (mode) {
+        case "manual" -> CatalogSchema.of(
+            CatalogTable.of("public", "users", CatalogColumn.of("id", CatalogType.LONG))
+        );
+        case "json" -> JsonSchemaProvider.of(snapshotPath).load();
+        case "jdbc" -> JdbcSchemaProvider.of(
+            ds,
+            null,
+            "public",
+            List.of("TABLE", "VIEW"),
+            PostgresSqlTypeMapper.standard()
+        ).load();
+        default -> throw new IllegalArgumentException("Unsupported schema mode: " + mode);
+    };
+}
+
+CatalogSchema schema = loadSchema("json", dataSource, Path.of("schema.json"));
+```
+
 ## Template 1: Read-Only Analytics (Safe Default)
 
 Use when AI is allowed to query but never modify data.
 
 ```java
+// Schema source: use loadSchema(...) helper from snippet above.
+
 var middleware = SqlMiddleware.create(
     SqlMiddlewareConfig.builder(schema)
         .validationSettings(SchemaValidationSettings.defaults())
@@ -30,6 +63,8 @@ Behavior:
 Use when you want middleware to shape SQL before execution (e.g., inject `LIMIT`).
 
 ```java
+// Schema source: use loadSchema(...) helper from snippet above.
+
 var middleware = SqlMiddleware.create(
     SqlMiddlewareConfig.builder(schema)
         .validationSettings(SchemaValidationSettings.defaults())
@@ -56,6 +91,8 @@ Behavior:
 Use for canary rollout when you want execute-intent requests converted to `EXPLAIN` SQL.
 
 ```java
+// Schema source: use loadSchema(...) helper from snippet above.
+
 var middleware = SqlMiddleware.create(
     SqlMiddlewareConfig.builder(schema)
         .validationSettings(SchemaValidationSettings.defaults())
@@ -79,6 +116,8 @@ Behavior:
 Use when you need business-specific rules beyond built-ins.
 
 ```java
+// Schema source: use loadSchema(...) helper from snippet above.
+
 SqlQueryValidator validator = (query, context) -> {
     if (context.tenant() == null || context.tenant().isBlank()) {
         return QueryValidateResult.failure(ReasonCode.DENY_VALIDATION, "tenant is required");
