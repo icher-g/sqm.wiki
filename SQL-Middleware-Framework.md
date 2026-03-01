@@ -68,6 +68,59 @@ See detailed provider docs:
 - [Schema Introspection](Schema-Introspection)
 - [SQL File Codegen Schema Validation](SQL-File-Codegen-Schema-Validation)
 
+## Tenant-Aware Validation Settings (JSON/YAML)
+
+Middleware can load tenant-scoped access rules (inside one access policy object) from inline config keys:
+
+- `sqm.validation.settings.json` / `SQM_VALIDATION_SETTINGS_JSON`
+- `sqm.validation.settings.yaml` / `SQM_VALIDATION_SETTINGS_YAML`
+- optional runtime strictness override:
+  - `sqm.middleware.validation.tenantRequirementMode`
+  - `SQM_MIDDLEWARE_VALIDATION_TENANT_REQUIREMENT_MODE`
+
+Example JSON:
+
+```json
+{
+  "tenantRequirementMode": "REQUIRED",
+  "accessPolicy": {
+    "tenants": [
+      {
+        "name": "tenant-a",
+        "deniedTables": ["payments"],
+        "deniedColumns": ["users.ssn"]
+      },
+      {
+        "name": "tenant-b",
+        "deniedTables": ["audit_logs"]
+      }
+    ]
+  }
+}
+```
+
+Equivalent YAML:
+
+```yaml
+tenantRequirementMode: REQUIRED
+accessPolicy:
+  tenants:
+    - name: tenant-a
+      deniedTables:
+        - payments
+      deniedColumns:
+        - users.ssn
+    - name: tenant-b
+      deniedTables:
+        - audit_logs
+```
+
+Evaluation precedence per request:
+
+- `global` + `principal` + `tenant` + `tenant+principal`
+- deny rules are additive across these scopes
+- function allowlists are additive across these scopes
+
 ## 1) Default Usage: Validation-Only Flow
 
 Use this when you only want policy validation without SQL rewriting.
@@ -102,9 +155,14 @@ var middleware = SqlDecisionService.create(
         .builtInRewriteSettings(
             BuiltInRewriteSettings.builder()
                 .defaultLimitInjectionValue(1000)
+                .tenantTablePolicy("public.users", TenantRewriteTablePolicy.required("tenant_id"))
                 .build()
         )
-        .rewriteRules(BuiltInRewriteRule.LIMIT_INJECTION, BuiltInRewriteRule.CANONICALIZATION)
+        .rewriteRules(
+            BuiltInRewriteRule.LIMIT_INJECTION,
+            BuiltInRewriteRule.TENANT_PREDICATE,
+            BuiltInRewriteRule.CANONICALIZATION
+        )
         .buildValidationAndRewriteConfig()
 );
 
@@ -377,6 +435,18 @@ Optional rewrite setting keys:
 - `sqm.middleware.rewrite.qualificationDefaultSchema`
 - `sqm.middleware.rewrite.qualificationFailureMode`
 - `sqm.middleware.rewrite.identifierNormalizationCaseMode`
+- `sqm.middleware.rewrite.tenant.tablePolicies` (format: `schema.table:tenant_column[:REQUIRED|OPTIONAL|SKIP],...`)
+- `sqm.middleware.rewrite.tenant.fallbackMode` (`DENY|SKIP`)
+- `sqm.middleware.rewrite.tenant.ambiguityMode` (`DENY|SKIP`)
+
+Tenant rewrite example keys:
+
+```properties
+sqm.middleware.rewrite.rules=TENANT_PREDICATE,LIMIT_INJECTION
+sqm.middleware.rewrite.tenant.tablePolicies=public.users:tenant_id:REQUIRED,public.orders:tenant_id:OPTIONAL
+sqm.middleware.rewrite.tenant.fallbackMode=DENY
+sqm.middleware.rewrite.tenant.ambiguityMode=DENY
+```
 
 ### 8.4 Validation access policy config examples (JSON/YAML)
 
