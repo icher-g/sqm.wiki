@@ -11,17 +11,17 @@
 
 ```xml
 <dependency>
-  <groupId>io.sqm</groupId>
+  <groupId>io.github.icher-g</groupId>
   <artifactId>sqm-core</artifactId>
   <version>${sqm.version}</version>
 </dependency>
 <dependency>
-  <groupId>io.sqm</groupId>
+  <groupId>io.github.icher-g</groupId>
   <artifactId>sqm-parser-ansi</artifactId>
   <version>${sqm.version}</version>
 </dependency>
 <dependency>
-  <groupId>io.sqm</groupId>
+  <groupId>io.github.icher-g</groupId>
   <artifactId>sqm-render-ansi</artifactId>
   <version>${sqm.version}</version>
 </dependency>
@@ -31,12 +31,12 @@ For PostgreSQL parsing/rendering:
 
 ```xml
 <dependency>
-  <groupId>io.sqm</groupId>
+  <groupId>io.github.icher-g</groupId>
   <artifactId>sqm-parser-postgresql</artifactId>
   <version>${sqm.version}</version>
 </dependency>
 <dependency>
-  <groupId>io.sqm</groupId>
+  <groupId>io.github.icher-g</groupId>
   <artifactId>sqm-render-postgresql</artifactId>
   <version>${sqm.version}</version>
 </dependency>
@@ -57,9 +57,10 @@ var rendered = renderCtx.render(parsed.value()).sql();
 ## Minimal DSL + Render
 
 ```java
-Query q = select(sel("u", "id"))
+Query q = select(col("u", "id"))
   .from(tbl("users").as("u"))
-  .where(col("u", "id").eq(param("id")));
+  .where(col("u", "id").eq(param("id")))
+  .build();
 
 var sql = RenderContext.of(new AnsiDialect()).render(q).sql();
 ```
@@ -69,3 +70,6 @@ var sql = RenderContext.of(new AnsiDialect()).render(q).sql();
 - [Core Model](Core-Model)
 - [Parsing SQL](Parsing-SQL)
 - [Rendering SQL](Rendering-SQL)
+- [Oracle Dialect](Oracle-Dialect)
+- [Architecture](Architecture)
+- [Development and Testing](Development-and-Testing)
